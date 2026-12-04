@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ctypes
 import logging
+import os
 import subprocess
 import sys
 import threading
@@ -191,9 +192,13 @@ def default_job() -> JobObject:
     with _default_lock:
         if _default_job is None:
             if sys.platform == "darwin":
-                from tapo_desktop.core.kami.app_key import data_dir  # core-only copy of the data folder rule
+                import pathlib
+
                 from tapo_desktop.core.media_engine.process_group import ProcessGroup
-                _default_job = ProcessGroup(pidfile=data_dir() / "ffmpeg-pids.json")
+                # same folder rule as services.config_store.default_data_dir (media_engine must not import services or kami)
+                home = os.environ.get("TAPO_DESKTOP_HOME", "").strip()
+                folder = pathlib.Path(home) if home else pathlib.Path.home() / "Library" / "Application Support" / "TapoDesktop"
+                _default_job = ProcessGroup(pidfile=folder / "ffmpeg-pids.json")
                 return _default_job
             _default_job = JobObject()
             logger.debug("created process-wide job object %r", _default_job)

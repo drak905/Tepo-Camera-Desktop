@@ -135,9 +135,9 @@ def _check(data: dict, jadx: Path, prefix: str | None = None) -> list[str]:
             for e in ev:
                 if not isinstance(e, dict) or e.get("source") != "jadx" or not e.get("file"):
                     continue
-                rel = str(e["file"]).replace("/", "\\").lstrip("\\")
-                if rel.startswith("sources\\"):
-                    rel = rel[len("sources\\"):]
+                rel = str(e["file"]).replace("\\", "/").lstrip("/")  # "/" works in pathlib on Windows and macOS
+                if rel.startswith("sources/"):
+                    rel = rel[len("sources/"):]
                 p = jadx / rel
                 if not p.is_file():
                     errors.append(f"{iid}: evidence file not found {e['file']}")
