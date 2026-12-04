@@ -438,6 +438,15 @@ def test_sign_in_missing_app_key_fails_with_clear_message_and_no_network(kami_en
     assert env.manager.blocked_until() is None
 
 
+def test_missing_app_key_message_points_to_the_readme_steps(kami_env, qtbot):
+    env = kami_env
+    rebuild(env, default_factory=True)
+    click(env, qtbot)
+    (message,) = env.signals["failed"]
+    assert "README" in message and "Kami Home key file" in message
+    assert "github.com/drak905/Tepo-Camera-Desktop#kami-home-key-file" in message
+
+
 def test_sign_in_rejects_empty_input_and_unknown_country_without_a_request(kami_env, qtbot):
     env = kami_env
     click(env, qtbot, email="  ")
