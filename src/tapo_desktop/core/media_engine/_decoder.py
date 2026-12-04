@@ -19,6 +19,7 @@ import logging
 import os
 import socket
 import subprocess
+import sys
 import threading
 import time
 from typing import Callable
@@ -28,6 +29,8 @@ from tapo_desktop.core.media_engine.job_object import JobObject
 logger = logging.getLogger(__name__)
 
 _CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+# macOS: each ffmpeg leads its own process group so ``ProcessGroup`` can kill it and its children.
+_POPEN_EXTRA: dict = {"process_group": 0} if sys.platform == "darwin" else {}
 _STDERR_LINES = 24
 _AUDIO_CHUNK = 4096
 _HW_INLINE_FAILURE = ("failed setup for format", "hwaccel initialisation returned error")
@@ -117,6 +120,7 @@ class FfmpegDecoder:
             stderr=subprocess.PIPE,
             bufsize=0,
             creationflags=_CREATE_NO_WINDOW,
+            **_POPEN_EXTRA,
         )
         self._assign_to_job()
         self._spawn(self._read_frames, "frames")

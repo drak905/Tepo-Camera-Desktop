@@ -183,10 +183,18 @@ _default_lock = threading.Lock()
 
 
 def default_job() -> JobObject:
-    """Process-wide singleton job; its handle is never closed explicitly, so children die with the app."""
+    """Process-wide singleton job; its handle is never closed explicitly, so children die with the app.
+
+    On macOS it is a ``ProcessGroup`` (same shape, no kill-on-close; see ``process_group.py``).
+    """
     global _default_job
     with _default_lock:
         if _default_job is None:
+            if sys.platform == "darwin":
+                from tapo_desktop.core.kami.app_key import data_dir  # core-only copy of the data folder rule
+                from tapo_desktop.core.media_engine.process_group import ProcessGroup
+                _default_job = ProcessGroup(pidfile=data_dir() / "ffmpeg-pids.json")
+                return _default_job
             _default_job = JobObject()
             logger.debug("created process-wide job object %r", _default_job)
         return _default_job

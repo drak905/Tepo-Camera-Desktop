@@ -6,6 +6,7 @@ import logging
 import os
 import pathlib
 import subprocess
+import sys
 import threading
 import uuid
 from typing import BinaryIO, Callable
@@ -38,6 +39,7 @@ _PTS_CLOCK = 90_000
 _PTS_WRAP = 1 << 33
 _REMUX_TIMEOUT_S = 300.0
 _CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+_POPEN_EXTRA: dict = {"process_group": 0} if sys.platform == "darwin" else {}  # see core/media_engine/process_group.py
 _PROGRESS_BEFORE_REMUX = 0.99
 
 
@@ -250,6 +252,7 @@ class RecordingDownloader:
             [exe, *build_remux_args(ts_path, mp4_path)],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
             creationflags=_CREATE_NO_WINDOW,
+            **_POPEN_EXTRA,
         )
         try:
             _assign_to_job(proc)
