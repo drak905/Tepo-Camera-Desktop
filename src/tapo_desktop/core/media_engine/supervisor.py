@@ -10,6 +10,7 @@ from __future__ import annotations
 import collections
 import enum
 import logging
+import sys
 import threading
 import time
 from dataclasses import dataclass
@@ -30,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 _AUTO_HWACCEL = "d3d11va"
 _SOFTWARE_NAMES = {"", "none", "software", "sw", "cpu"}
-_HW_FAILURE_MARKERS = ("hwaccel", "hardware", "d3d11", "dxva", "device creation", "hw_frames")
+_HW_FAILURE_MARKERS = ("hwaccel", "hardware", "d3d11", "dxva", "device creation", "hw_frames", "videotoolbox")
 _RECENT_PLAYING_S = 30.0  # while the stream played this recently, retries stay quick
 _RECENT_BACKOFF_CAP_S = 0.5
 _PROBE_TIMEOUT_S = 3.0
@@ -178,7 +179,9 @@ class StreamSupervisor:
     def _resolve_hwaccel(hwaccel: str | None) -> str | None:
         if hwaccel is None or hwaccel.strip().lower() in _SOFTWARE_NAMES:
             return None
-        return _AUTO_HWACCEL if hwaccel.strip().lower() == "auto" else hwaccel.strip()
+        if hwaccel.strip().lower() == "auto":
+            return "videotoolbox" if sys.platform == "darwin" else _AUTO_HWACCEL
+        return hwaccel.strip()
 
     # ================================================================== public API
     def start(self) -> None:
