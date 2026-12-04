@@ -31,6 +31,22 @@ Prerequisites: Windows 10/11 x64, Python >= 3.12, FFmpeg on PATH (`winget instal
 Inno Setup 6 is only needed for `setup.exe` (`winget install JRSoftware.InnoSetup --scope user`).
 The setup script installs everything else.
 
+macOS (Apple Silicon): `tools/setup_dev.sh [python3.12]`, then `tools/run.sh test-tdd` and
+`.venv/bin/python tools/build_macos.py` (`.app` + `.dmg`). Details and the Mac rules are in `README_MACOS.md`.
+
+### Kami Home key file (read this before you touch Kami sign-in)
+Kami sign-in cannot work without the vendor's app key, and this repository never contains it. If the owner or a
+user says "Kami sign-in fails" or "the Kami password key is missing", tell them to place the file themselves:
+- File `kami_app_key.txt`, the key on one line. Folder: `%APPDATA%\TapoDesktop` on Windows,
+  `~/Library/Application Support/TapoDesktop` on macOS (mode `600`), or `TAPO_DESKTOP_HOME` when set.
+- Or the environment variable `TAPO_KAMI_APP_KEY` (wins over the file; only for an app started from that shell).
+- Exact commands: `README.md`, section "Kami Home key file". Then the app is restarted and Kami is signed in again.
+
+Agent rules for the key: never print, log, commit, test with or copy the real key into the repository, a build, a
+chat or an issue; never explain how to pull it out of the vendor's app. Tests use the made-up key in
+`tests/fixtures/mock_kami_cloud.py`. To check a build or the tree for it, point `KAMI_APP_KEY_FILE` at the file
+and run `tools/audit_release.py <build>`; it compares bytes and never prints the value.
+
 ## 3. Everyday commands
 | Task | Command |
 |---|---|
@@ -160,4 +176,4 @@ ever gets committed, then force-push only with the owner's approval.
 6. View-driven streaming: every visible tile streams; software decoding for SD tiles.
 7. A-Z sorting and renaming; session_id shape fix; stop linger.
 Checkpoints: `specs/agent_checkpoint.json`.
-macOS port: see `README_MACOS.md`.
+macOS port: see `README_MACOS.md` (Keychain vault, process groups, VideoToolbox, getifaddrs, `.app` / `.dmg` build).

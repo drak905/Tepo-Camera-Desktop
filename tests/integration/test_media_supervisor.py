@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import ctypes
 import logging
+import sys
 import time
 from ctypes import wintypes
 
@@ -78,7 +79,7 @@ def test_plays_stream2_with_exact_frame_size(make_sup, mock_camera, caplog):
     assert 8.0 <= st["fps"] <= 25.0  # mock paces ~15 fps
     assert st["last_frame_age"] is not None and st["last_frame_age"] < 1.0
     assert st["reconnects"] == 0
-    assert st["decoder"] in ("d3d11va", "software")
+    assert st["decoder"] in ("d3d11va", "videotoolbox", "software")
     sup.stop()
     assert sup.state is StreamState.STOPPED
     assert rec.state_names()[-1] == "STOPPED"
@@ -200,6 +201,7 @@ def test_stop_returns_fast_and_leaves_no_ffmpeg(make_sup, mock_camera):
     assert wait_until(lambda: mock_camera.rtsp_active_clients == 0, 5)
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows Job Objects")
 def test_ffmpeg_child_is_assigned_to_given_job(make_sup, mock_camera):
     job = JobObject()
     try:
@@ -222,6 +224,25 @@ def test_ffmpeg_child_is_assigned_to_given_job(make_sup, mock_camera):
         job.close()
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS process group twin of the Job Object test")
+def test_ffmpeg_child_is_recorded_in_given_process_group(make_sup, mock_camera):
+    import os
+
+    from tapo_desktop.core.media_engine.process_group import ProcessGroup
+
+    group = ProcessGroup()
+    try:
+        sup, _ = make_sup(mock_camera.rtsp_url("stream2"), job=group)
+        sup.start()
+        assert _playing(sup)
+        pid = sup.pid
+        assert os.getpgid(pid) == pid  # leads its own group
+        group.close()  # kills ffmpeg; the supervisor must notice and not crash
+        assert wait_until(lambda: not psutil.pid_exists(pid), 2.0)
+    finally:
+        group.close()
+
+
 def test_hwaccel_bogus_falls_back_to_software(make_sup, mock_camera):
     sup, rec = make_sup(mock_camera.rtsp_url("stream2"), hwaccel="bogus_accel")
     sup.start()
@@ -235,7 +256,7 @@ def test_hwaccel_auto_reports_decoder(make_sup, mock_camera):
     sup, _ = make_sup(mock_camera.rtsp_url("stream2"), hwaccel="auto")
     sup.start()
     assert _playing(sup)
-    assert sup.stats()["decoder"] in ("d3d11va", "software")
+    assert sup.stats()["decoder"] in ("d3d11va", "videotoolbox", "software")
 
 
 def test_audio_chunks_are_s16le_8khz(make_sup, mock_camera):

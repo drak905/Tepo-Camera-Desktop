@@ -216,6 +216,50 @@ def _windows_ipv4_interfaces() -> list[tuple[str, str]]:
     return out
 
 
+def _darwin_ifaddrs() -> list[tuple[str, int, str | None, str | None]]:
+    """(name, flags, IPv4 address, netmask) of every interface via libc ``getifaddrs`` (macOS layout)."""
+
+    class _IfAddrs(ctypes.Structure):
+        pass
+
+    _IfAddrs._fields_ = [("ifa_next", ctypes.POINTER(_IfAddrs)), ("ifa_name", ctypes.c_char_p),
+                         ("ifa_flags", ctypes.c_uint), ("ifa_addr", ctypes.c_void_p),
+                         ("ifa_netmask", ctypes.c_void_p), ("ifa_dstaddr", ctypes.c_void_p),
+                         ("ifa_data", ctypes.c_void_p)]
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.getifaddrs.argtypes = [ctypes.POINTER(ctypes.POINTER(_IfAddrs))]
+    libc.freeifaddrs.argtypes = [ctypes.POINTER(_IfAddrs)]
+    head = ctypes.POINTER(_IfAddrs)()
+    if libc.getifaddrs(ctypes.byref(head)) != 0:
+        raise OSError(ctypes.get_errno(), "getifaddrs failed")
+
+    def ipv4(ptr) -> str | None:  # BSD sockaddr_in: len(1) family(1) port(2) addr(4)
+        if not ptr:
+            return None
+        raw = ctypes.string_at(ptr, 8)
+        return socket.inet_ntoa(raw[4:8]) if raw[1] == socket.AF_INET else None
+
+    out = []
+    try:
+        node = head
+        while node:
+            e = node.contents
+            addr = ipv4(e.ifa_addr)
+            out.append((e.ifa_name.decode("ascii", "replace") if e.ifa_name else "", e.ifa_flags, addr,
+                        ipv4(e.ifa_netmask) if addr else None))
+            node = e.ifa_next
+    finally:
+        libc.freeifaddrs(head)
+    return out
+
+
+def _darwin_ipv4_interfaces(table: list[tuple[str, int, str | None, str | None]] | None = None) -> list[tuple[str, str]]:
+    """(address, netmask) of every up, non-loopback IPv4 interface on macOS. ``table`` is for tests."""
+    iff_up, iff_loopback = 0x1, 0x8
+    return [(addr, mask) for _name, flags, addr, mask in (_darwin_ifaddrs() if table is None else table)
+            if addr and mask and flags & iff_up and not flags & iff_loopback]
+
+
 def _fallback_ipv4_interfaces() -> list[tuple[str, str]]:
     """Local IPv4 addresses (assumed /24) when the interface table is unavailable."""
     addrs: set[str] = set()
@@ -231,7 +275,12 @@ def default_targets() -> list[tuple[str, int]]:
     """255.255.255.255 plus every local interface's directed broadcast, on ports 20002 and 20004."""
     hosts = ["255.255.255.255"]
     try:
-        interfaces = _windows_ipv4_interfaces() if sys.platform == "win32" else _fallback_ipv4_interfaces()
+        if sys.platform == "win32":
+            interfaces = _windows_ipv4_interfaces()
+        elif sys.platform == "darwin":
+            interfaces = _darwin_ipv4_interfaces()
+        else:
+            interfaces = _fallback_ipv4_interfaces()
     except (OSError, AttributeError, ValueError):
         interfaces = []
     if not interfaces:

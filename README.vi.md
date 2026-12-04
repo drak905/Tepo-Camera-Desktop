@@ -41,6 +41,13 @@ Mỗi hãng camera chạy qua một nhánh tài khoản và dịch vụ tách bi
 Chạy tệp cài đặt `TepoDesktop-<version>-setup.exe` (cài theo người dùng Windows hiện tại, không cần quyền quản trị viên), hoặc giải nén `TepoDesktop-<version>-win64.zip` và chạy `TepoDesktop\TepoDesktop.exe`. Bộ giải mã FFmpeg đã được đóng gói sẵn.
 Trước đây ứng dụng có tên là "Tapo Desktop". Trình cài đặt sẽ nâng cấp trực tiếp từ bản cũ và giữ nguyên tài khoản đã đăng nhập cùng cấu hình (lưu tại `%APPDATA%\TapoDesktop`). Ảnh chụp nhanh hiện lưu tại `Pictures\Tepo Desktop` (ảnh cũ vẫn giữ nguyên ở thư mục cũ). Nếu bạn từng thêm ngoại lệ tường lửa hoặc bộ lọc web cho `TapoDesktop.exe`, hãy thêm lại cho `TepoDesktop.exe`.
 
+**macOS (Apple Silicon, macOS 13 trở lên):** mở `TepoDesktop-<version>-macos-arm64.dmg` và kéo **TepoDesktop** vào **Applications**. Ứng dụng chưa ký bằng Apple Developer ID, nên lần đầu hãy nhấp chuột phải vào ứng dụng và chọn **Open**, hoặc chạy `xattr -dr com.apple.quarantine /Applications/TepoDesktop.app`. Cho phép quyền "Local Network" để tìm thấy camera trong mạng LAN. Dữ liệu nằm tại `~/Library/Application Support/TapoDesktop`.
+
+## Tệp khóa Kami Home
+Đăng nhập Kami cần tệp `kami_app_key.txt`. Khóa này thuộc về hãng Kami, nên dự án không thể đóng gói sẵn và không hướng dẫn cách lấy. Bạn phải tự có khóa. Thiếu tệp, cửa sổ đăng nhập Kami báo "The Kami password key is missing" và ghi rõ thư mục cần đặt tệp.
+
+Đặt tệp (khóa nằm trên một dòng) vào thư mục dữ liệu: Windows `%APPDATA%\TapoDesktop`, macOS `~/Library/Application Support/TapoDesktop` (quyền `600`), hoặc thư mục trong `TAPO_DESKTOP_HOME` nếu có đặt. Cách khác: biến môi trường `TAPO_KAMI_APP_KEY`. Lệnh cụ thể cho từng hệ điều hành ở mục [Kami Home key file](README.md#kami-home-key-file) trong README tiếng Anh. Sau đó thoát và mở lại ứng dụng. Không bao giờ commit hoặc chia sẻ khóa.
+
 ## Bắt đầu nhanh
 1. Mở Tepo Desktop và **đăng nhập bằng TP-Link ID** (email và mật khẩu dùng trong ứng dụng Tapo), hoặc chọn
    **Use without account** (Dùng không cần tài khoản) nếu bạn chỉ dùng camera thêm theo IP, iMou hoặc Kami. Nếu tài khoản bật xác minh 2 bước, nhập mã xác nhận khi hộp thoại yêu cầu.

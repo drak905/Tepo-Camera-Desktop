@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tapo-desktop"
-version = "0.1.0"
+version = "0.2.0"
 description = "Native Windows desktop client for TP-Link Tapo cameras (local LAN: HTTPS, RTSP, ONVIF)"
 requires-python = ">=3.12"
-dependencies = ["PyQt6>=6.7", "cryptography>=42"]
+dependencies = ["PyQt6>=6.7", "cryptography>=42", "keyring>=24; sys_platform == \"darwin\""]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-qt>=4.4", "pytest-timeout>=2.3", "hypothesis>=6", "psutil>=5.9", "pyinstaller>=6.10"]

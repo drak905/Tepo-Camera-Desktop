@@ -2,7 +2,7 @@
 ; Name change: the old name was "Tapo Desktop". AppId stays the same on purpose, so setup upgrades the
 ; old install in place (same folder, same group, same saved data in %APPDATA%\TapoDesktop, the old name is kept there).
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.2.0"
 #endif
 
 [Setup]

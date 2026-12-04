@@ -203,7 +203,7 @@ def test_stats_shape(make_local, mock_camera):
     assert set(stats) >= {"frames", "reconnects", "fps", "last_frame_age", "decoder"}
     assert stats["frames"] >= 20 and stats["reconnects"] == 0
     assert stats["fps"] > 5
-    assert stats["decoder"] in ("d3d11va", "software")
+    assert stats["decoder"] in ("d3d11va", "videotoolbox", "software")
     assert stats["last_frame_age"] is not None and stats["last_frame_age"] < 1.0
 
 

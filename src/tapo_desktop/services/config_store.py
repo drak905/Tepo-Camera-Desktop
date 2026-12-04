@@ -14,6 +14,7 @@ import json
 import logging
 import os
 import pathlib
+import sys
 import tempfile
 import threading
 from typing import Any
@@ -47,6 +48,8 @@ def default_data_dir() -> pathlib.Path:
     if home:
         return pathlib.Path(home)
     appdata = os.environ.get("APPDATA", "").strip()
+    if not appdata and sys.platform == "darwin":
+        return pathlib.Path.home() / "Library" / "Application Support" / _APP_DIR_NAME
     base = pathlib.Path(appdata) if appdata else pathlib.Path.home() / "AppData" / "Roaming"
     return base / _APP_DIR_NAME
 

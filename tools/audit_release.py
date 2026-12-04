@@ -27,7 +27,7 @@ FORBIDDEN_BYTES = [b"jadx.core", b"brut.androlib", b"ghidra.app", b"rea-agents",
 #: be inside a release. It is compared as bytes and never printed.
 KAMI_KEY_FILE = r"F:\kami_re\kami_app_key.txt"
 SCAN_LIMIT = 64 * 1024 * 1024  # skip content scan above this size (e.g. Qt WebEngine is not bundled anyway)
-SKIP_CONTENT = {"ffmpeg.exe"}  # third-party binary, name-checked only
+SKIP_CONTENT = {"ffmpeg.exe", "ffmpeg"}  # third-party binary, name-checked only
 
 
 def _vendor_key() -> bytes | None:

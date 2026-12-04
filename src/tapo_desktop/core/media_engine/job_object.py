@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ctypes
 import logging
+import os
 import subprocess
 import sys
 import threading
@@ -183,10 +184,22 @@ _default_lock = threading.Lock()
 
 
 def default_job() -> JobObject:
-    """Process-wide singleton job; its handle is never closed explicitly, so children die with the app."""
+    """Process-wide singleton job; its handle is never closed explicitly, so children die with the app.
+
+    On macOS it is a ``ProcessGroup`` (same shape, no kill-on-close; see ``process_group.py``).
+    """
     global _default_job
     with _default_lock:
         if _default_job is None:
+            if sys.platform == "darwin":
+                import pathlib
+
+                from tapo_desktop.core.media_engine.process_group import ProcessGroup
+                # same folder rule as services.config_store.default_data_dir (media_engine must not import services or kami)
+                home = os.environ.get("TAPO_DESKTOP_HOME", "").strip()
+                folder = pathlib.Path(home) if home else pathlib.Path.home() / "Library" / "Application Support" / "TapoDesktop"
+                _default_job = ProcessGroup(pidfile=folder / "ffmpeg-pids.json")
+                return _default_job
             _default_job = JobObject()
             logger.debug("created process-wide job object %r", _default_job)
         return _default_job

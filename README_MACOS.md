@@ -1,8 +1,12 @@
 # Tepo Desktop on macOS: porting guide for an AI coding agent
 
 This file is a work order. Read it, then read `AGENTS.md` (rules in its section 6), then start at section 4.
-Everything below was read from the code of this repository. Nothing was run on a Mac yet, so each
-"expected to fail" or "should work" is a prediction you must check (section 4, step 0).
+Everything below was read from the code of this repository. When it was written nothing had run on a Mac, so each
+"expected to fail" or "should work" was a prediction to check (section 4, step 0).
+
+**Status:** the port in sections 3-5 is done (branch `macos-port`): Keychain vault, Mac data folder, process groups
+with an orphan sweep, VideoToolbox, `getifaddrs` discovery, `tools/setup_dev.sh`, `tools/run.sh`,
+`tools/build_macos.py` and `tools/packaged_kill_test_macos.py`. Kami sign-in needs a key file: section 7.
 
 ## 1. Goal and what stays the same
 
@@ -141,3 +145,26 @@ Signing is optional and needs the owner's Apple Developer account, so do not sta
 - **Files:** UTF-8 without BOM, LF line endings, `core.autocrlf=false`.
 - **No push to `main` or `master`.** The host blocks it. Push a feature branch and open a pull request; the owner merges.
 - Keep to what was asked. Preserve existing behaviour unless explicitly told to change it.
+
+## 7. Kami Home key file on macOS
+
+Kami sign-in needs the vendor's app key. This repository does not contain it and must never contain it; it does not
+explain how to get it either. Without it the Kami sign-in window says "The Kami password key is missing" and names
+the folder. The owner or user places it by hand:
+
+```bash
+mkdir -p ~/Library/Application\ Support/TapoDesktop
+cp /path/to/kami_app_key.txt ~/Library/Application\ Support/TapoDesktop/kami_app_key.txt
+chmod 600 ~/Library/Application\ Support/TapoDesktop/kami_app_key.txt
+```
+
+The file holds the key on one line. With `TAPO_DESKTOP_HOME` set, the file goes in that folder instead. The other
+route is the environment variable `TAPO_KAMI_APP_KEY` (it wins over the file), which only reaches an app started
+from the same shell:
+`TAPO_KAMI_APP_KEY="$(cat /path/to/kami_app_key.txt)" /Applications/TepoDesktop.app/Contents/MacOS/TepoDesktop`.
+Quit and start the app again after placing the file. Windows steps: `README.md`, section "Kami Home key file".
+
+For agents: never print, log, commit or test with the real key, and never put it in a build. To check that a build
+does not contain it, run `KAMI_APP_KEY_FILE=~/Library/Application\ Support/TapoDesktop/kami_app_key.txt
+.venv/bin/python tools/audit_release.py release/<timestamp>/TepoDesktop.app` (it compares bytes and never prints
+the value). Tests use the made-up key in `tests/fixtures/mock_kami_cloud.py`.
