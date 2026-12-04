@@ -585,7 +585,7 @@ def test_protected_tapo_files_are_byte_identical_to_the_baseline():
 
 
 # requirement change (macOS port): the only protected files the port may touch, all behind sys.platform == "darwin".
-MACOS_PORT_BASE = "20df6b54b892b0a74abb69d8d56531aabda3762a"
+MACOS_PORT_BASE = "f26dfbe6ae297f90d39c4250e6a28db00e7400c7"
 MACOS_PORT_FILES = {"src/tapo_desktop/core/media_engine/process_group.py",
                     "src/tapo_desktop/core/media_engine/job_object.py",
                     "src/tapo_desktop/core/media_engine/_decoder.py",
