@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import pathlib
+import sys
 
 ENV_VAR = "TAPO_KAMI_APP_KEY"
 KEY_FILE_NAME = "kami_app_key.txt"
@@ -19,6 +20,8 @@ def data_dir() -> pathlib.Path:
     if home:
         return pathlib.Path(home)
     appdata = os.environ.get("APPDATA", "").strip()
+    if not appdata and sys.platform == "darwin":
+        return pathlib.Path.home() / "Library" / "Application Support" / "TapoDesktop"
     return (pathlib.Path(appdata) if appdata else pathlib.Path.home() / "AppData" / "Roaming") / "TapoDesktop"
 
 
