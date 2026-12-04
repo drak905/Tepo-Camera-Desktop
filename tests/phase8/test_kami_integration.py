@@ -573,13 +573,37 @@ def test_protected_tapo_files_are_byte_identical_to_the_baseline():
         have = False
     if not have:
         pytest.skip("baseline commit not available")
-    diff = subprocess.run(["git", "diff", "-U0", BASELINE, "--", *PROTECTED], cwd=REPO,
+    # requirement change (macOS port): the guard compares the macOS port base, not HEAD; the port's own edits
+    # to the protected tree are limited to MACOS_PORT_FILES (checked by the next test).
+    diff = subprocess.run(["git", "diff", "-U0", BASELINE, MACOS_PORT_BASE, "--", *PROTECTED], cwd=REPO,
                           capture_output=True, text=True)
     # requirement change: terminal name. The one allowed difference is the product name TP-Link sees at login.
     changed = [line for line in diff.stdout.splitlines()
                if line[:1] in "+-" and not line.startswith(("+++", "---"))]
     assert changed == ['-TERMINAL_NAME = "Tapo Desktop (Windows PC)"',
                        '+TERMINAL_NAME = "Tepo Desktop (Windows PC)"'] or changed == [], diff.stdout
+
+
+# requirement change (macOS port): the only protected files the port may touch, all behind sys.platform == "darwin".
+MACOS_PORT_BASE = "20df6b54b892b0a74abb69d8d56531aabda3762a"
+MACOS_PORT_FILES = {"src/tapo_desktop/core/media_engine/process_group.py",
+                    "src/tapo_desktop/core/media_engine/job_object.py",
+                    "src/tapo_desktop/core/media_engine/_decoder.py",
+                    "src/tapo_desktop/core/media_engine/supervisor.py",
+                    "src/tapo_desktop/core/vod/downloader.py"}
+
+
+def test_macos_port_touches_only_the_listed_protected_files():
+    try:
+        have = subprocess.run(["git", "cat-file", "-e", f"{MACOS_PORT_BASE}^{{commit}}"], cwd=REPO,
+                              capture_output=True).returncode == 0
+    except OSError:
+        have = False
+    if not have:
+        pytest.skip("macOS port base commit not available")
+    names = subprocess.run(["git", "diff", "--name-only", MACOS_PORT_BASE, "--", *PROTECTED], cwd=REPO,
+                           capture_output=True, text=True).stdout.split()
+    assert set(names) <= MACOS_PORT_FILES, names
 
 
 def test_new_text_files_are_lf_and_have_no_bom():
