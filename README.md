@@ -1,4 +1,4 @@
-# Tepo Desktop for Windows
+# Tepo Desktop for Windows and macOS
 
 **English** | [Tiếng Việt](README.vi.md) | macOS port guide: [README_MACOS.md](README_MACOS.md)
 
@@ -43,6 +43,53 @@ Run the setup file `TepoDesktop-<version>-setup.exe` (per-user install, no admin
 The app was called "Tapo Desktop" before. The setup upgrades an old install and keeps your saved sign-ins and
 settings (they stay in `%APPDATA%\TapoDesktop`). Pictures are now saved in `Pictures\Tepo Desktop`; old pictures stay
 where they are. Web filter or firewall exceptions for `TapoDesktop.exe` must be made again for `TepoDesktop.exe`.
+
+### macOS (Apple Silicon, macOS 13 or newer)
+Open `TepoDesktop-<version>-macos-arm64.dmg` and drag **TepoDesktop** to **Applications**. FFmpeg is bundled.
+The app is not signed with an Apple Developer ID, so the first start is blocked. Right-click the app and choose
+**Open**, or run `xattr -dr com.apple.quarantine /Applications/TepoDesktop.app` once. Allow the "Local Network"
+prompt, or LAN cameras are not found. Settings are in `~/Library/Application Support/TapoDesktop`, and passwords
+are encrypted with a key kept in your login Keychain.
+
+## Kami Home key file
+Kami sign-in needs a key file named `kami_app_key.txt`. The key belongs to the Kami vendor, so this project cannot
+ship it and does not explain how to get it. You must already have it. Without it the Kami sign-in window says
+"The Kami password key is missing" and names the folder where the app looks.
+
+Put the file (the key on one line, nothing else) in the app's data folder:
+
+| System | Folder |
+|---|---|
+| Windows | `%APPDATA%\TapoDesktop` |
+| macOS | `~/Library/Application Support/TapoDesktop` |
+| Any, when `TAPO_DESKTOP_HOME` is set | the folder in `TAPO_DESKTOP_HOME` |
+
+macOS (Terminal):
+```bash
+mkdir -p ~/Library/Application\ Support/TapoDesktop
+cp /path/to/kami_app_key.txt ~/Library/Application\ Support/TapoDesktop/kami_app_key.txt
+chmod 600 ~/Library/Application\ Support/TapoDesktop/kami_app_key.txt
+```
+
+Windows (PowerShell):
+```powershell
+New-Item -ItemType Directory -Force "$env:APPDATA\TapoDesktop" | Out-Null
+Copy-Item C:\path\to\kami_app_key.txt "$env:APPDATA\TapoDesktop\kami_app_key.txt"
+```
+
+Then quit and start Tepo Desktop again, and sign in to Kami from the account button.
+
+Instead of the file you can set the environment variable `TAPO_KAMI_APP_KEY` to the key; it wins over the file.
+It only reaches the app when the app is started from that same shell:
+```bash
+TAPO_KAMI_APP_KEY="$(cat /path/to/kami_app_key.txt)" /Applications/TepoDesktop.app/Contents/MacOS/TepoDesktop
+```
+```powershell
+$env:TAPO_KAMI_APP_KEY = (Get-Content C:\path\to\kami_app_key.txt -Raw).Trim(); & "C:\path\to\TepoDesktop.exe"
+```
+
+Keep the key private: never commit it, paste it into an issue, or put it in a build. The app never logs it, and
+`tools/audit_release.py` fails a build that contains it.
 
 ## Getting started
 1. Start Tepo Desktop and **sign in with your TP-Link ID** (the email and password you use in the Tapo app), or choose
