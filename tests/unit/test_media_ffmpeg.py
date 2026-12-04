@@ -133,8 +133,9 @@ def isolated_search(monkeypatch, tmp_path):
 
 def _touch_exe(directory):
     directory.mkdir(parents=True, exist_ok=True)
-    p = directory / "ffmpeg.exe"
+    p = directory / ("ffmpeg.exe" if os.name == "nt" else "ffmpeg")  # the name find_ffmpeg looks for
     p.write_bytes(b"MZ")
+    p.chmod(0o755)  # shutil.which needs the execute bit on POSIX
     return p
 
 
