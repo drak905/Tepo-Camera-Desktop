@@ -160,3 +160,4 @@ ever gets committed, then force-push only with the owner's approval.
 6. View-driven streaming: every visible tile streams; software decoding for SD tiles.
 7. A-Z sorting and renaming; session_id shape fix; stop linger.
 Checkpoints: `specs/agent_checkpoint.json`.
+macOS port: see `README_MACOS.md`.

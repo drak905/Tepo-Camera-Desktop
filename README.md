@@ -1,6 +1,6 @@
 # Tepo Desktop for Windows
 
-**English** | [Tiếng Việt](README.vi.md)
+**English** | [Tiếng Việt](README.vi.md) | macOS port guide: [README_MACOS.md](README_MACOS.md)
 
 Unofficial native Windows desktop client for **TP-Link Tapo**, **iMou (Open Platform)**, and **Kami Home** cameras. Not affiliated with TP-Link, iMou, or Kami; all product names and trademarks belong to their respective owners.
 
