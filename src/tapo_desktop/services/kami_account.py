@@ -59,7 +59,8 @@ MSG_OFFLINE = "Cannot reach the Kami servers. Check the internet connection and 
 MSG_SERVER = "The Kami servers sent an unexpected reply. Try again later."
 MSG_UNEXPECTED = "Kami sign-in failed: unexpected error (see the log for details)."
 MSG_KEY_MISSING = ("The Kami password key is missing. Put it in the environment variable " + KEY_ENV_VAR +
-                   " or in the file kami_app_key.txt in {folder}.")
+                   " or in the file kami_app_key.txt in {folder}. Steps: README.md, section \"Kami Home key file\""
+                   " (https://github.com/drak905/Tepo-Camera-Desktop#kami-home-key-file).")
 MSG_SESSION_ENDED = "Your Kami session has ended. Sign in again."
 MSG_BUSY = "A Kami sign-in is already running."
 MSG_EMPTY = "Enter the e-mail and the password of your Kami account."
