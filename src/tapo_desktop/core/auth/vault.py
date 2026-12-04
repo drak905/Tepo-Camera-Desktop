@@ -80,11 +80,17 @@ def _call(fn_index: int, data: bytes, entropy: bytes | None, what: str) -> bytes
 
 def dpapi_protect(data: bytes, entropy: bytes | None = None) -> bytes:
     """Encrypt ``data`` for the current Windows user (CryptProtectData). Returns the opaque blob."""
+    if sys.platform == "darwin":
+        from tapo_desktop.core.auth import _keychain
+        return _keychain.protect(data, entropy)
     return _call(0, bytes(data), entropy, "protect")
 
 
 def dpapi_unprotect(blob: bytes, entropy: bytes | None = None) -> bytes:
     """Decrypt a DPAPI blob (CryptUnprotectData). Raises TapoError on a corrupt blob or wrong entropy."""
+    if sys.platform == "darwin":
+        from tapo_desktop.core.auth import _keychain
+        return _keychain.unprotect(blob, entropy)
     return _call(1, bytes(blob), entropy, "unprotect")
 
 
