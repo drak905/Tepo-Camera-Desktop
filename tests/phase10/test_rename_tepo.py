@@ -245,6 +245,8 @@ def test_installer_autostart_value_moves_to_the_new_name():
 ALLOWED = [
     ("src/tapo_desktop/app.py", 'setOrganizationName("TapoDesktop")'),
     ("src/tapo_desktop/core/kami/app_key.py", "TapoDesktop"),
+    # requirement change (macOS port): the ffmpeg pid file sits in the same kept-on-purpose data folder
+    ("src/tapo_desktop/core/media_engine/job_object.py", "TapoDesktop"),
     ("src/tapo_desktop/services/config_store.py", "TapoDesktop"),
     ("src/tapo_desktop/ui/single_instance.py", '"TapoDesktop-"'),
     ("tools/diag_all_streams.py", '"TapoDesktop"'),
