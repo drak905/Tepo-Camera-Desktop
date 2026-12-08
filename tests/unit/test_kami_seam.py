@@ -137,8 +137,8 @@ def test_kami_vault_kind_is_separate_from_cloud():
 
     assert CredentialKind.KAMI_ACCOUNT.value == "kami_account"
     assert CredentialKind.KAMI_ACCOUNT is not CredentialKind.CLOUD
-    # requirement change (iMou): IMOU_APP is the one other vendor kind; the Tapo kinds below must stay exactly these
-    assert {k.name: k.value for k in CredentialKind if k.name not in ("KAMI_ACCOUNT", "IMOU_APP")} == {
+    # requirement change (iMou/security): IMOU_APP and APP_KEY are the allowed extra kinds; the Tapo kinds below must stay exactly these
+    assert {k.name: k.value for k in CredentialKind if k.name not in ("KAMI_ACCOUNT", "IMOU_APP", "APP_KEY")} == {
         "CLOUD": "cloud", "CAMERA_ACCOUNT": "camera_account", "LOCAL_TOKEN": "local_token"}
     assert KAMI_ACCOUNT_VAULT_ID == "__kami_account__" and KAMI_ACCOUNT_VAULT_ID != ACCOUNT_VAULT_ID
 

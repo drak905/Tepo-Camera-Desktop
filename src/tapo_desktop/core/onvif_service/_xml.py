@@ -73,10 +73,11 @@ def safe_parse(data: bytes | str) -> ET.Element | None:
     if not data:
         return None
     raw = data.encode("utf-8", "replace") if isinstance(data, str) else data
-    if b"<!DOCTYPE" in raw or b"<!ENTITY" in raw:
+    lowered = raw.lower()
+    if b"<!doctype" in lowered or b"<!entity" in lowered:
         return None
     try:
-        return ET.fromstring(raw)
+        return ET.fromstring(raw)  # nosec B314  # DTD/ENTITY declarations rejected above
     except (ET.ParseError, ValueError, TypeError, UnicodeError):
         return None
 

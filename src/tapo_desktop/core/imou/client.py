@@ -72,7 +72,7 @@ class UrllibTransport:
         request = urllib.request.Request(url, data=body, method="POST",
                                          headers={"Content-Type": "application/json;charset=UTF-8"})
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
+            with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310  # scheme and host allowlisted by regions.is_allowed_url
                 return int(response.getcode() or response.status), response.read()
         except urllib.error.HTTPError as exc:
             return int(exc.code), b""

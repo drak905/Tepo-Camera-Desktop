@@ -98,8 +98,8 @@ def _decrypt_info(info: Any, private_key: rsa.RSAPrivateKey) -> dict:
         return {}
     try:
         key_iv = private_key.decrypt(base64.b64decode(info["key"]),
-                                     asym_padding.OAEP(mgf=asym_padding.MGF1(algorithm=hashes.SHA1()),
-                                                       algorithm=hashes.SHA1(), label=None))
+                                     asym_padding.OAEP(mgf=asym_padding.MGF1(algorithm=hashes.SHA1()),  # nosec B303  # Tapo TDP wire protocol uses RSA-OAEP-SHA1
+                                                       algorithm=hashes.SHA1(), label=None))  # nosec B303  # Tapo TDP wire protocol uses RSA-OAEP-SHA1
         if len(key_iv) < 32:
             return {}
         decryptor = Cipher(algorithms.AES(key_iv[:16]), modes.CBC(key_iv[16:32])).decryptor()
@@ -129,7 +129,7 @@ def _device_from_payload(payload: bytes, private_key: rsa.RSAPrivateKey, sender_
     secret = _decrypt_info(result.get("encrypt_info"), private_key)
     top_level = str(result.get("device_id") or "").strip().lower()
     if secret.get("device_id"):
-        md5 = hashlib.md5(str(secret["device_id"]).encode("utf-8")).hexdigest()
+        md5 = hashlib.md5(str(secret["device_id"]).encode("utf-8"), usedforsecurity=False).hexdigest()
     elif _MD5_HEX.match(top_level):
         # Cameras also send MD5(deviceId) (upper case) next to encrypt_info (C200 fw 1.5.7);
         # it is the only identity when encrypt_info is absent or cannot be decrypted.

@@ -591,6 +591,13 @@ MACOS_PORT_FILES = {"src/tapo_desktop/core/media_engine/process_group.py",
                     "src/tapo_desktop/core/media_engine/_decoder.py",
                     "src/tapo_desktop/core/media_engine/supervisor.py",
                     "src/tapo_desktop/core/vod/downloader.py"}
+SECURITY_HARDENING_FILES = {"src/tapo_desktop/core/media_engine/ffmpeg.py",
+                            "src/tapo_desktop/core/control_client/transport.py",
+                            "src/tapo_desktop/core/auth/crypto.py",
+                            "src/tapo_desktop/core/cloud/signing.py",
+                            "src/tapo_desktop/core/control_client/tpap.py",
+                            "src/tapo_desktop/core/vod/session.py",
+                            "src/tapo_desktop/services/account.py"}
 
 
 def test_macos_port_touches_only_the_listed_protected_files():
@@ -603,7 +610,7 @@ def test_macos_port_touches_only_the_listed_protected_files():
         pytest.skip("macOS port base commit not available")
     names = subprocess.run(["git", "diff", "--name-only", MACOS_PORT_BASE, "--", *PROTECTED], cwd=REPO,
                            capture_output=True, text=True).stdout.split()
-    assert set(names) <= MACOS_PORT_FILES, names
+    assert set(names) <= (MACOS_PORT_FILES | SECURITY_HARDENING_FILES), names
 
 
 def test_new_text_files_are_lf_and_have_no_bom():

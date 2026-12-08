@@ -29,7 +29,7 @@ def default_instance_name(data_dir: object | None = None) -> str:
     except Exception:  # noqa: BLE001 - any failure: fall back to one shared name
         user = "user"
     key = f"{user}|{str(data_dir).lower()}"
-    return "TapoDesktop-" + hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
+    return "TapoDesktop-" + hashlib.sha1(key.encode("utf-8"), usedforsecurity=False).hexdigest()[:12]
 
 
 class SingleInstance(QObject):

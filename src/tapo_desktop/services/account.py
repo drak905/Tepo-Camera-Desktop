@@ -123,7 +123,7 @@ def _match(cloud: list[CloudDevice], lan: list[LanDevice]) -> dict[str, LanDevic
     by_mac = {_normalise_mac(d.mac): d for d in lan if d.mac}
     out: dict[str, LanDevice] = {}
     for dev in cloud:
-        hit = by_md5.get(hashlib.md5(dev.device_id.encode("utf-8")).hexdigest())
+        hit = by_md5.get(hashlib.md5(dev.device_id.encode("utf-8"), usedforsecurity=False).hexdigest())
         if hit is None and dev.mac:
             hit = by_mac.get(_normalise_mac(dev.mac))
         if hit is not None:
