@@ -32,7 +32,13 @@ from typing import Any
 
 from PyQt6.QtCore import QCoreApplication, QObject, QThread, Qt, pyqtSignal, pyqtSlot
 
-from tapo_desktop.core.kami.app_key import key_file_path, load_app_key, ENV_VAR as KEY_ENV_VAR
+from tapo_desktop.core.kami.app_key import (
+    ENV_VAR as KEY_ENV_VAR,
+    key_file_path,
+    load_app_key,
+    migrate_legacy_key_file,
+    store_app_key,
+)
 from tapo_desktop.core.kami.client import KamiClient
 from tapo_desktop.core.kami.dtos import (
     KamiAuthError, KamiConnectionError, KamiExtraStepError, KamiKeyMissingError, KamiProtocolError, KamiServerError,
@@ -58,8 +64,9 @@ MSG_EXTRA_STEP = ("Kami asks for an extra step (code {code}) that this app canno
 MSG_OFFLINE = "Cannot reach the Kami servers. Check the internet connection and try again."
 MSG_SERVER = "The Kami servers sent an unexpected reply. Try again later."
 MSG_UNEXPECTED = "Kami sign-in failed: unexpected error (see the log for details)."
-MSG_KEY_MISSING = ("The Kami password key is missing. Put it in the environment variable " + KEY_ENV_VAR +
-                   " or in the file kami_app_key.txt in {folder}. Steps: README.md, section \"Kami Home key file\""
+MSG_KEY_MISSING = ("The Kami password key is missing. Store it encrypted in the vault via this dialog, set "
+                   "the environment variable " + KEY_ENV_VAR +
+                   ", or place kami_app_key.txt in {folder}. Steps: README.md, section \"Kami Home key file\""
                    " (https://github.com/drak905/Tepo-Camera-Desktop#kami-home-key-file).")
 MSG_SESSION_ENDED = "Your Kami session has ended. Sign in again."
 MSG_BUSY = "A Kami sign-in is already running."
@@ -73,8 +80,8 @@ def mask_email(email: str) -> str:
     return f"{local[:1]}***{at}{domain}"
 
 
-def _default_client_factory(region: str, country_code: str) -> KamiClient:
-    return KamiClient(region, country_code, app_key=load_app_key())
+def _default_client_factory(region: str, country_code: str, vault: Any = None) -> KamiClient:
+    return KamiClient(region, country_code, app_key=load_app_key(vault=vault))
 
 
 class KamiAccountManager(QObject):
@@ -94,7 +101,7 @@ class KamiAccountManager(QObject):
         self._ctrl = controller
         self._vault = vault
         self._store = config_store
-        self._factory = client_factory or _default_client_factory
+        self._factory = client_factory or (lambda region, country: _default_client_factory(region, country, self._vault))
         self._clock = clock or time.time
         self._pool = WorkerPool(max_workers=1, name="kami-account")
         self._posts_lock = threading.Lock()
@@ -116,6 +123,22 @@ class KamiAccountManager(QObject):
     def account_label(self) -> str:
         """Masked e-mail of the signed-in account, or ``""``."""
         return self._label if self._session is not None else ""
+
+    def set_app_key(self, key: str) -> None:
+        """Encrypt and save the Kami vendor app key in the credential vault."""
+        store_app_key(key, vault=self._vault)
+
+    def has_legacy_app_key_file(self) -> bool:
+        """True if a non-empty legacy ``kami_app_key.txt`` file exists on disk."""
+        path = key_file_path()
+        try:
+            return path.is_file() and bool(path.read_text(encoding="utf-8-sig").strip())
+        except (OSError, UnicodeDecodeError):
+            return False
+
+    def migrate_app_key_from_file(self, *, delete_plaintext: bool = False) -> bool:
+        """Migrate ``kami_app_key.txt`` into the encrypted credential vault."""
+        return migrate_legacy_key_file(vault=self._vault, delete_plaintext=delete_plaintext)
 
     def blocked_until(self) -> float | None:
         """Epoch time until which a new sign-in is refused, or ``None`` when sign-in is allowed."""

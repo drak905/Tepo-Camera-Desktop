@@ -6,6 +6,10 @@ class TapoError(Exception):
     """Base class for every error raised by tapo_desktop.core."""
 
 
+class VaultIntegrityError(TapoError):
+    """Stored vault ciphertext does not match the requested camera/kind (possible tampering or swap)."""
+
+
 class TapoConnectionError(TapoError):
     """Network-level failure: refused, reset, timeout, TLS failure, malformed HTTP."""
 
