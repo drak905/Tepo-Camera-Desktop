@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tapo-desktop"
-version = "0.2.0"
+version = "0.3.0"
 description = "Native Windows desktop client for TP-Link Tapo cameras (local LAN: HTTPS, RTSP, ONVIF)"
 requires-python = ">=3.12"
 dependencies = ["PyQt6>=6.7", "cryptography>=42", "keyring>=24; sys_platform == \"darwin\""]
