@@ -42,17 +42,24 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 libglib2.0-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xfixes0 libxcb-xinerama0 libxcb-xkb1 libxkbcommon-x11-0
 
-      - name: Install macOS FFmpeg
+      - name: Install macOS FFmpeg and configure local hostname resolution
         if: runner.os == 'macOS'
-        run: brew install ffmpeg
+        run: |
+          echo "127.0.0.1 $(hostname)" | sudo tee -a /etc/hosts >/dev/null
+          brew install ffmpeg
 
       - name: Install Windows FFmpeg
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           choco install -y ffmpeg
-          $chocoBin = "C:\ProgramData\chocolatey\bin"
-          if (Test-Path $chocoBin) { Add-Content -Path $env:GITHUB_PATH -Value $chocoBin }
+          $realFfmpeg = Get-ChildItem "$env:ChocolateyInstall\lib\ffmpeg\tools" -Recurse -Filter "ffmpeg.exe" |
+            Sort-Object Length -Descending | Select-Object -First 1
+          if (-not $realFfmpeg) { throw "Real ffmpeg.exe not found under $env:ChocolateyInstall\lib\ffmpeg\tools" }
+          $ffmpegDir = $realFfmpeg.Directory.FullName
+          Write-Host "Using real FFmpeg directory: $ffmpegDir ($($realFfmpeg.Length) bytes)"
+          Remove-Item -Force -ErrorAction SilentlyContinue "$env:ChocolateyInstall\bin\ffmpeg.exe", "$env:ChocolateyInstall\bin\ffprobe.exe"
+          Add-Content -Path $env:GITHUB_PATH -Value $ffmpegDir
 
       - name: Install runtime lockfile and security tooling
         run: |

@@ -54,6 +54,14 @@ jobs:
         shell: pwsh
         run: |
           choco install -y ffmpeg innosetup
+          $realFfmpeg = Get-ChildItem "$env:ChocolateyInstall\lib\ffmpeg\tools" -Recurse -Filter "ffmpeg.exe" |
+            Sort-Object Length -Descending | Select-Object -First 1
+          if (-not $realFfmpeg) { throw "Real ffmpeg.exe not found under $env:ChocolateyInstall\lib\ffmpeg\tools" }
+          $ffmpegDir = $realFfmpeg.Directory.FullName
+          Write-Host "Using real FFmpeg binary: $($realFfmpeg.FullName) ($($realFfmpeg.Length) bytes)"
+          Remove-Item -Force -ErrorAction SilentlyContinue "$env:ChocolateyInstall\bin\ffmpeg.exe", "$env:ChocolateyInstall\bin\ffprobe.exe"
+          Add-Content -Path $env:GITHUB_PATH -Value $ffmpegDir
+          Add-Content -Path $env:GITHUB_ENV -Value "TAPO_FFMPEG=$($realFfmpeg.FullName)"
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6"
           if (Test-Path $iscc) { Add-Content -Path $env:GITHUB_PATH -Value $iscc }
 
