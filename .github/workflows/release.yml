@@ -57,11 +57,16 @@ jobs:
           $realFfmpeg = Get-ChildItem "$env:ChocolateyInstall\lib\ffmpeg\tools" -Recurse -Filter "ffmpeg.exe" |
             Sort-Object Length -Descending | Select-Object -First 1
           if (-not $realFfmpeg) { throw "Real ffmpeg.exe not found under $env:ChocolateyInstall\lib\ffmpeg\tools" }
-          $ffmpegDir = $realFfmpeg.Directory.FullName
-          Write-Host "Using real FFmpeg binary: $($realFfmpeg.FullName) ($($realFfmpeg.Length) bytes)"
+          $srcDir = $realFfmpeg.Directory.FullName
+          $ffbin = "C:\ffbin"
+          New-Item -ItemType Directory -Force -Path $ffbin | Out-Null
+          Copy-Item -Force "$srcDir\ffmpeg.exe" "$ffbin\ffmpeg.exe"
+          if (Test-Path "$srcDir\ffprobe.exe") { Copy-Item -Force "$srcDir\ffprobe.exe" "$ffbin\ffprobe.exe" }
+          Get-ChildItem $srcDir -Filter "*.dll" | Copy-Item -Destination $ffbin -Force
+          Write-Host "Staged real FFmpeg in $ffbin ($($realFfmpeg.Length) bytes)"
           Remove-Item -Force -ErrorAction SilentlyContinue "$env:ChocolateyInstall\bin\ffmpeg.exe", "$env:ChocolateyInstall\bin\ffprobe.exe"
-          Add-Content -Path $env:GITHUB_PATH -Value $ffmpegDir
-          Add-Content -Path $env:GITHUB_ENV -Value "TAPO_FFMPEG=$($realFfmpeg.FullName)"
+          Add-Content -Path $env:GITHUB_PATH -Value $ffbin
+          Add-Content -Path $env:GITHUB_ENV -Value "TAPO_FFMPEG=$ffbin\ffmpeg.exe"
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6"
           if (Test-Path $iscc) { Add-Content -Path $env:GITHUB_PATH -Value $iscc }
 
