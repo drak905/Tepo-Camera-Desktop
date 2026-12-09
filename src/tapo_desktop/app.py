@@ -23,10 +23,11 @@ import sys
 import traceback
 from types import TracebackType
 
-USAGE = "usage: tapo-desktop [--selftest] [--debug]\n" \
-        "  --selftest  build the main window, process events once and exit (no network I/O)\n" \
-        "  --debug     verbose logging\n"
-_KNOWN = {"--selftest", "--debug"}
+USAGE = "usage: tapo-desktop [--selftest] [--debug] [--allow-custom-ffmpeg]\n" \
+        "  --selftest             build the main window, process events once and exit (no network I/O)\n" \
+        "  --debug                verbose logging\n" \
+        "  --allow-custom-ffmpeg  allow TAPO_FFMPEG / PATH overrides in frozen builds\n"
+_KNOWN = {"--selftest", "--debug", "--allow-custom-ffmpeg"}
 
 log = logging.getLogger(__name__)
 
@@ -67,6 +68,9 @@ def main(argv: list[str] | None = None) -> int:
     if code is not None:
         return code
     selftest = "--selftest" in flags
+    from tapo_desktop.core.media_engine.ffmpeg import set_allow_custom_ffmpeg
+
+    set_allow_custom_ffmpeg("--allow-custom-ffmpeg" in flags)
 
     from PyQt6.QtWidgets import QApplication
 

@@ -100,6 +100,7 @@ from typing import TYPE_CHECKING, Any
 from PyQt6.QtCore import QObject, Qt, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QImage
 
+from tapo_desktop.core.errors import CertificateMismatchError
 from tapo_desktop.models import (
     CameraConfig,
     CredentialKind,
@@ -205,6 +206,7 @@ class AppController(QObject):
     playback_state = pyqtSignal(str, str, str)        # Phase 5: camera_id, StreamState.name, reason ("" if none)
     playback_position = pyqtSignal(str, float)        # Phase 5: camera_id, recording time (UTC epoch s)
     rename_finished = pyqtSignal(str, str)            # Phase 7: camera_id, error ("" = renamed)
+    certificate_mismatch = pyqtSignal(str, str, int, str, str)  # camera_id, host, port, expected_sha256, observed_sha256
 
     _invoke = pyqtSignal(object)                      # private: run a callable on the GUI thread
 
@@ -688,6 +690,25 @@ class AppController(QObject):
     def _save(self) -> None:
         self._store.save(self.cameras())
 
+    def _ensure_pin_store(self):
+        from tapo_desktop.core.control_client.transport import PinStore
+
+        with self._factory_lock:
+            if self._pin_store is None:
+                self._pin_store = PinStore(self._store.path.parent / "pins.json")
+            return self._pin_store
+
+    def repin_camera_certificate(self, camera_id: str, host: str, port: int, observed_sha256: str) -> None:
+        """Persist a new TLS pin after explicit user confirmation and reset the camera's service."""
+        pin_store = self._ensure_pin_store()
+        pin_store.repin(host, int(port), observed_sha256)
+        cam = self._cams.get(camera_id)
+        if cam is None:
+            return
+        cam.control.submit(self._guarded(cam, "close", partial(self._close_service, cam)))
+        if cam.view is not None:
+            self._submit_start(cam, *cam.view)
+
     def _default_factory(self, config: CameraConfig) -> CameraService:
         """Real wiring; core modules are imported lazily so the UI imports with core stubbed."""
         if config.source == "kami":  # the one Kami seam; everything else is a Tapo camera
@@ -705,11 +726,8 @@ class AppController(QObject):
                 from tapo_desktop.core.media_engine.limiter import StreamLimiter
 
                 self._limiter = StreamLimiter()
-            if self._pin_store is None:
-                from tapo_desktop.core.control_client.transport import PinStore
-
-                self._pin_store = PinStore(self._store.path.parent / "pins.json")
-        return TapoCameraService(config, self._vault, limiter=self._limiter, pin_store=self._pin_store,
+        pin_store = self._ensure_pin_store()
+        return TapoCameraService(config, self._vault, limiter=self._limiter, pin_store=pin_store,
                                  remote=self.remote_provider)
 
     def _post(self, fn: Callable[[], None]) -> None:
@@ -758,6 +776,12 @@ class AppController(QObject):
                         log.warning("motion events unavailable for camera %s: %s", cam.id, _message(exc))
             return svc
 
+    def _maybe_emit_certificate_mismatch(self, cam: _Camera, exc: BaseException) -> None:
+        if isinstance(exc, CertificateMismatchError):
+            host, port = exc.host, int(exc.port)
+            expected, observed = exc.expected_sha256, exc.observed_sha256
+            self._post(lambda: self.certificate_mismatch.emit(cam.id, host, port, expected, observed))
+
     def _submit(self, cam: _Camera, action: str, call: Callable[[CameraService], Any], *,
                 on_ok: Callable[[Any], None] | None = None,
                 on_error: Callable[[str], None] | None = None, connect: bool = True) -> Future:
@@ -773,6 +797,7 @@ class AppController(QObject):
                     return
                 result = call(svc)
             except Exception as exc:
+                self._maybe_emit_certificate_mismatch(cam, exc)
                 msg = _message(exc)
                 log.warning("%s failed for camera %s: %s", action, cam.id, msg)
                 if on_error is not None:
@@ -909,6 +934,7 @@ class AppController(QObject):
                 raise RuntimeError("camera service unavailable")
             result = svc.download_recording(clip, out_path, report)
         except Exception as exc:
+            self._maybe_emit_certificate_mismatch(cam, exc)
             msg = _message(exc)
             log.warning("download failed for camera %s: %s", cam.id, msg)
             self._post(lambda: self.download_finished.emit(cam.id, "", msg))
@@ -939,6 +965,7 @@ class AppController(QObject):
                     return
                 call(svc)
             except Exception as exc:
+                self._maybe_emit_certificate_mismatch(cam, exc)
                 msg = _message(exc)
                 log.warning("%s failed for camera %s: %s", action, cam.id, msg)
                 if on_error is not None:

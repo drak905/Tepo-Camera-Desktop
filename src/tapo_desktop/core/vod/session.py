@@ -115,7 +115,7 @@ def _digest_hash(algorithm: str, text: str) -> str:
     if base in ("SHA-256", "SHA256"):
         return hashlib.sha256(text.encode("utf-8")).hexdigest()
     if base == "MD5":
-        return hashlib.md5(text.encode("utf-8")).hexdigest()
+        return hashlib.md5(text.encode("utf-8")).hexdigest()  # nosec B324  # HTTP Digest authentication (RFC 2617 MD5) required by camera :8800
     raise TapoProtocolError(f"unsupported Digest algorithm {algorithm!r}")
 
 
@@ -210,8 +210,8 @@ def derive_stream_key_iv(key_exchange: dict[str, str], transformed_password: str
     else:
         return None
     nonce = key_exchange["nonce"]
-    key = hashlib.md5(f"{nonce}:{secret}".encode("utf-8")).digest()
-    iv = hashlib.md5(f"{username}:{nonce}".encode("utf-8")).digest()
+    key = hashlib.md5(f"{nonce}:{secret}".encode("utf-8")).digest()  # nosec B324  # Tapo :8800 stream encryption KDF
+    iv = hashlib.md5(f"{username}:{nonce}".encode("utf-8")).digest()  # nosec B324  # Tapo :8800 stream encryption KDF
     return key, iv
 
 

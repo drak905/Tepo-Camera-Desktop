@@ -4,11 +4,12 @@ from __future__ import annotations
 import logging
 import os
 import shutil
+import stat
 import sys
 
 from tapo_desktop.core.media_engine.profiles import redact_url
 
-__all__ = ["find_ffmpeg", "build_ffmpeg_args"]
+__all__ = ["find_ffmpeg", "build_ffmpeg_args", "set_allow_custom_ffmpeg", "allow_custom_ffmpeg"]
 
 logger = logging.getLogger(__name__)
 
@@ -16,30 +17,73 @@ _EXE_NAME = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
 # Socket I/O timeout handed to ffmpeg's RTSP demuxer (microseconds). The supervisor's own stall
 # watchdog normally fires first; this only stops an orphaned ffmpeg from hanging forever.
 _RTSP_SOCKET_TIMEOUT_US = 5_000_000
+_ALLOW_CUSTOM_FFMPEG = False
 
 
-def find_ffmpeg() -> str:
+def set_allow_custom_ffmpeg(allowed: bool) -> None:
+    """Allow or forbid ``TAPO_FFMPEG`` / PATH overrides in frozen release builds."""
+    global _ALLOW_CUSTOM_FFMPEG
+    _ALLOW_CUSTOM_FFMPEG = bool(allowed)
+
+
+def allow_custom_ffmpeg() -> bool:
+    """Return True if frozen builds currently permit custom ``TAPO_FFMPEG`` / PATH overrides."""
+    return _ALLOW_CUSTOM_FFMPEG
+
+
+def _is_valid_binary(path: str) -> bool:
+    """True when ``path`` resolves (following valid symlinks) to an existing regular file."""
+    try:
+        return stat.S_ISREG(os.stat(path).st_mode)
+    except OSError:
+        return False
+
+
+def find_ffmpeg(*, allow_env_override: bool = False) -> str:
     """Return the path of the ffmpeg executable.
 
-    Search order: env ``TAPO_FFMPEG``; ``ffmpeg.exe`` beside ``sys.executable``; ``ffmpeg.exe`` in
-    ``sys._MEIPASS`` (PyInstaller); ``ffmpeg`` on PATH. Raises FileNotFoundError when none exists.
-    A ``TAPO_FFMPEG`` that points to a missing file is logged and skipped.
+    In frozen builds (``getattr(sys, "frozen", False)``), bundled locations (``sys._MEIPASS`` and
+    ``os.path.dirname(sys.executable)``) are resolved exclusively and ``TAPO_FFMPEG`` / ``PATH``
+    are ignored unless ``allow_env_override=True`` or ``--allow-custom-ffmpeg`` was passed.
+
+    In dev/test mode (or when override is enabled), search order is: absolute ``TAPO_FFMPEG`` env
+    var; ``ffmpeg`` beside ``sys.executable``; ``ffmpeg`` in ``sys._MEIPASS``; ``ffmpeg`` on
+    ``PATH``. Relative paths in ``TAPO_FFMPEG`` raise ``ValueError``. Non-regular files (such as
+    directories or broken symlinks) are skipped.
     """
+    frozen = bool(getattr(sys, "frozen", False))
+    override = allow_env_override or _ALLOW_CUSTOM_FFMPEG
+    exe_dir = os.path.dirname(os.path.abspath(sys.executable))
+    meipass = getattr(sys, "_MEIPASS", None)
+
+    if frozen and not override:
+        bundled_dirs = [str(meipass)] if meipass else []
+        if exe_dir not in bundled_dirs:
+            bundled_dirs.append(exe_dir)
+        for directory in bundled_dirs:
+            path = os.path.join(directory, _EXE_NAME)
+            if _is_valid_binary(path):
+                return path
+        raise FileNotFoundError(
+            "bundled ffmpeg executable not found in frozen release (pass --allow-custom-ffmpeg to override)"
+        )
+
     env = os.environ.get("TAPO_FFMPEG")
     if env:
-        if os.path.isfile(env):
+        if not os.path.isabs(env):
+            raise ValueError(f"TAPO_FFMPEG must be an absolute path, got {env!r}")
+        if _is_valid_binary(env):
             return env
-        logger.warning("TAPO_FFMPEG=%s does not exist; searching elsewhere", env)
-    candidates = [os.path.dirname(os.path.abspath(sys.executable))]
-    meipass = getattr(sys, "_MEIPASS", None)
-    if meipass:
-        candidates.append(str(meipass))
+        logger.warning("TAPO_FFMPEG=%s does not exist or is not a regular file; searching elsewhere", env)
+
+    candidates = ([str(meipass), exe_dir] if (frozen and meipass) else
+                  ([exe_dir, str(meipass)] if meipass else [exe_dir]))
     for directory in candidates:
         path = os.path.join(directory, _EXE_NAME)
-        if os.path.isfile(path):
+        if _is_valid_binary(path):
             return path
     on_path = shutil.which("ffmpeg")
-    if on_path:
+    if on_path and _is_valid_binary(on_path):
         return on_path
     raise FileNotFoundError("ffmpeg executable not found (set TAPO_FFMPEG or put ffmpeg on PATH)")
 
@@ -67,6 +111,11 @@ def build_ffmpeg_args(
     replaces the RTSP-only ``-rtsp_transport`` option and (without ``fps``) adds
     ``-fps_mode passthrough``.
     Never logs the password (use ``redact_url``).
+
+    Credential exposure note: local ``:8800`` and cloud relay streams already pipe MPEG-TS over
+    ``stdin`` (``pipe:0``), keeping credentials out of OS process listings. Legacy RTSP ``:554``
+    passes the RTSP URL via ``-i`` because stock FFmpeg lacks stdin credential injection without a
+    local proxy; logs and captured stderr scrub credentials via ``redact_url``.
 
     Implementation note (measured against the mock camera, FFmpeg 8.1): default stream probing
     delays the first frame by ~3 s; adding ``-probesize 32768 -analyzeduration 0`` as input options

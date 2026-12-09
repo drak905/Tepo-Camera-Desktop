@@ -35,6 +35,7 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -101,10 +102,23 @@ class KamiSignInDialog(QDialog):
             index = self._country.findData(last_country)
             if index >= 0:
                 self._country.setCurrentIndex(index)
+        self._app_key = QLineEdit(self)
+        self._app_key.setObjectName("appKeyEdit")
+        self._app_key.setEchoMode(QLineEdit.EchoMode.Password)
+        self._app_key.setPlaceholderText("Stored encrypted in vault (optional)")
         form.addRow("Email", self._email)
         form.addRow("Password", self._password)
         form.addRow("Country", self._country)
+        form.addRow("App key", self._app_key)
         root.addLayout(form)
+
+        has_legacy = bool(getattr(manager, "has_legacy_app_key_file", lambda: False)())
+        self._migrate_key = QPushButton("Import & encrypt legacy kami_app_key.txt", self)
+        self._migrate_key.setObjectName("migrateAppKeyButton")
+        self._migrate_key.setAutoDefault(False)
+        self._migrate_key.clicked.connect(lambda _c=False: self._on_migrate_key())
+        self._migrate_key.setVisible(has_legacy)
+        root.addWidget(self._migrate_key)
 
         self._error = QLabel(self)
         self._error.setObjectName("errorLabel")
@@ -180,9 +194,35 @@ class KamiSignInDialog(QDialog):
 
     def _set_busy(self, busy: bool) -> None:
         self._busy = busy
-        for w in (self._email, self._password, self._country):
+        for w in (self._email, self._password, self._country, self._app_key):
             w.setEnabled(not busy)
+        if hasattr(self, "_migrate_key"):
+            self._migrate_key.setEnabled(not busy)
         self.refresh_block_state()
+
+    def _on_migrate_key(self) -> None:
+        migrate = getattr(self._manager, "migrate_app_key_from_file", None)
+        if not callable(migrate):
+            return
+        delete = QMessageBox.question(
+            self,
+            "Migrate Kami App Key",
+            "Import kami_app_key.txt into the encrypted credential vault and securely delete the plaintext file?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Yes,
+        )
+        if delete == QMessageBox.StandardButton.Cancel:
+            return
+        try:
+            ok = migrate(delete_plaintext=(delete == QMessageBox.StandardButton.Yes))
+        except Exception as exc:
+            self._show_error(f"Could not import Kami app key ({type(exc).__name__}).")
+            return
+        if ok:
+            self._migrate_key.setVisible(bool(getattr(self._manager, "has_legacy_app_key_file", lambda: False)()))
+            self._show_info("Kami app key stored in the encrypted vault.")
+        else:
+            self._show_error("Legacy kami_app_key.txt was empty or unreadable.")
 
     # ------------------------------------------------------------------ user action
     def _on_sign_in(self) -> None:
@@ -202,6 +242,17 @@ class KamiSignInDialog(QDialog):
             self._show_error("Pick your country from the list.")
             self._country.setFocus()
             return
+        app_key_text = self._app_key.text().strip()
+        if app_key_text:
+            setter = getattr(self._manager, "set_app_key", None)
+            if callable(setter):
+                try:
+                    setter(app_key_text)
+                except Exception as exc:
+                    self._app_key.clear()
+                    self._show_error(f"Could not save Kami app key ({type(exc).__name__}).")
+                    return
+            self._app_key.clear()
         self._show_info("Signing in\u2026")
         self._set_busy(True)
         self.country_chosen.emit(code)
@@ -210,10 +261,12 @@ class KamiSignInDialog(QDialog):
     # ------------------------------------------------------------------ manager signals
     def _on_signed_in(self, _masked_email: str) -> None:
         self._password.clear()
+        self._app_key.clear()
         self._set_busy(False)
         self.accept()
 
     def _on_failed(self, message: str) -> None:
         self._password.clear()
+        self._app_key.clear()
         self._set_busy(False)
         self._show_error(message or "Sign-in failed.")

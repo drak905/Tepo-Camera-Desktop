@@ -12,8 +12,8 @@ import threading
 from ctypes import wintypes
 
 from tapo_desktop.core.auth._atomic import atomic_write_text, read_json_object
-from tapo_desktop.core.errors import TapoError
-from tapo_desktop.models import CredentialKind, Credentials
+from tapo_desktop.core.errors import TapoError, VaultIntegrityError
+from tapo_desktop.models import KAMI_APP_KEY_VAULT_ID, CredentialKind, Credentials
 
 log = logging.getLogger(__name__)
 
@@ -138,7 +138,11 @@ class CredentialVault:
             self._save(cams)
 
     def get(self, camera_id: str, kind: CredentialKind) -> Credentials | None:
-        """Return stored credentials, or ``None`` if absent or unreadable."""
+        """Return stored credentials, or ``None`` if absent or unreadable.
+
+        Raises :class:`VaultIntegrityError` if a valid decrypted blob's embedded ``camera_id``
+        or ``kind`` does not match the requested slot (ciphertext swap/tampering).
+        """
         kind = CredentialKind(kind)
         with self._lock:
             blob = self._load().get(camera_id, {}).get(kind.value)
@@ -146,16 +150,43 @@ class CredentialVault:
             return None
         try:
             data = json.loads(dpapi_unprotect(base64.b64decode(blob, validate=True)).decode("utf-8"))
-            if data["camera_id"] != camera_id or data["kind"] != kind.value:
-                raise ValueError("entry does not belong to this camera/kind")
-            username, password = data["username"], data["password"]
-            if not isinstance(username, str) or not isinstance(password, str):
-                raise ValueError("bad field types")
+            if not isinstance(data, dict):
+                raise ValueError("bad payload type")
         except (TapoError, binascii.Error, ValueError, KeyError, TypeError) as exc:
             log.warning("vault entry %s/%s is unreadable (%s); ignoring it", camera_id, kind.value,
                         type(exc).__name__)
             return None
+        if data.get("camera_id") != camera_id or data.get("kind") != kind.value:
+            log.warning("vault entry %s/%s failed anti-swap integrity check", camera_id, kind.value)
+            raise VaultIntegrityError(f"vault entry does not belong to {camera_id}/{kind.value}")
+        try:
+            username, password = data["username"], data["password"]
+            if not isinstance(username, str) or not isinstance(password, str):
+                raise ValueError("bad field types")
+        except (KeyError, ValueError, TypeError) as exc:
+            log.warning("vault entry %s/%s is unreadable (%s); ignoring it", camera_id, kind.value,
+                        type(exc).__name__)
+            return None
         return Credentials(username, password)
+
+    def set_kami_app_key(self, key: str) -> None:
+        """Store the Kami vendor app key encrypted under ``camera_id="kami"``, ``kind="app_key"``."""
+        cleaned = (key or "").strip()
+        if not cleaned:
+            raise ValueError("Kami app key must not be empty")
+        self.set(KAMI_APP_KEY_VAULT_ID, CredentialKind.APP_KEY, Credentials(KAMI_APP_KEY_VAULT_ID, cleaned))
+
+    def get_kami_app_key(self) -> str | None:
+        """Return the encrypted Kami vendor app key from the vault, or ``None``."""
+        entry = self.get(KAMI_APP_KEY_VAULT_ID, CredentialKind.APP_KEY)
+        if entry is None:
+            return None
+        cleaned = entry.password.strip()
+        return cleaned or None
+
+    def delete_kami_app_key(self) -> None:
+        """Remove the stored Kami vendor app key from the vault (no error if absent)."""
+        self.delete_kind(KAMI_APP_KEY_VAULT_ID, CredentialKind.APP_KEY)
 
     def delete(self, camera_id: str) -> None:
         """Remove all credential kinds for ``camera_id`` (no error if absent)."""

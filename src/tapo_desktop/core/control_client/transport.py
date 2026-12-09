@@ -24,6 +24,12 @@ _STALE_ERRORS = (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, 
                  http.client.IncompleteRead, http.client.CannotSendRequest, http.client.ResponseNotReady)
 
 
+def format_sha256_fingerprint(hex_digest: str) -> str:
+    """Format a 64-char hex SHA-256 digest as uppercase colon-separated pairs for display."""
+    cleaned = hex_digest.strip().lower()
+    return ":".join(cleaned[i:i + 2] for i in range(0, len(cleaned), 2)).upper()
+
+
 def _key(host: str, port: int) -> str:
     return f"{host}:{int(port)}"
 
@@ -73,6 +79,16 @@ class PinStore:
         with self._lock:
             if self._pins.pop(_key(host, port), None) is not None:
                 self._persist()
+
+    def repin(self, host: str, port: int, observed_sha256: str) -> None:
+        """Explicitly replace a pinned fingerprint after user confirmation and log the transition."""
+        new_fp = observed_sha256.strip().lower()
+        previous = self.get(host, port)
+        self.set(host, port, new_fp)
+        log.warning(
+            "re-pinned TLS certificate for %s:%s (previous=%s new=%s)",
+            host, int(port), previous or "<none>", new_fp,
+        )
 
     def _persist(self) -> None:
         if self._path is not None:
@@ -133,7 +149,7 @@ class HttpsTransport:
             log.info("pinning TLS certificate of %s:%s (sha256 %s...)", self.host, self.port, actual[:16])
             self._pins.set(self.host, self.port, actual)
         elif pinned != actual:
-            raise CertificateMismatchError(self.host, pinned, actual)
+            raise CertificateMismatchError(self.host, pinned, actual, port=self.port)
 
     def _connection(self) -> tuple[_PinnedHTTPSConnection, bool]:
         """Return ``(connection, reused)``; ``reused`` is True if its socket is already open.

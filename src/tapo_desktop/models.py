@@ -34,6 +34,8 @@ class CredentialKind(str, enum.Enum):
     KAMI_ACCOUNT = "kami_account"
     # iMou Open Platform app (App ID as username, App secret as password), stored under IMOU_APP_VAULT_ID.
     IMOU_APP = "imou_app"
+    # Kami Home vendor app HMAC key, stored encrypted under KAMI_APP_KEY_VAULT_ID ("kami").
+    APP_KEY = "app_key"
 
 
 @dataclass(frozen=True)
@@ -93,6 +95,7 @@ class AccountInfo:
 
 ACCOUNT_VAULT_ID = "__tplink_account__"
 KAMI_ACCOUNT_VAULT_ID = "__kami_account__"
+KAMI_APP_KEY_VAULT_ID = "kami"
 IMOU_APP_VAULT_ID = "__imou_app__"
 
 

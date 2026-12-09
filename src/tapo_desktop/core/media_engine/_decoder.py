@@ -17,6 +17,7 @@ from __future__ import annotations
 import collections
 import logging
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -25,8 +26,11 @@ import time
 from typing import Callable
 
 from tapo_desktop.core.media_engine.job_object import JobObject
+from tapo_desktop.core.media_engine.profiles import redact_url
 
 logger = logging.getLogger(__name__)
+
+_RTSP_URL_RE = re.compile(r"rtsps?://[^\s'\"<>]+", re.I)
 
 _CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 # macOS: each ffmpeg leads its own process group so ``ProcessGroup`` can kill it and its children.
@@ -115,6 +119,7 @@ class FfmpegDecoder:
         self.started_at = self.last_activity = time.monotonic()
         self._proc = subprocess.Popen(
             self._command,
+            shell=False,
             stdin=subprocess.PIPE if self._stdin_pipe else subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -279,6 +284,7 @@ class FfmpegDecoder:
         line = raw.decode("utf-8", "replace").strip()
         if not line:
             return
+        line = _RTSP_URL_RE.sub(lambda m: redact_url(m.group(0)), line)
         self._stderr.append(line)
         lowered = line.lower()
         if any(marker in lowered for marker in _HW_INLINE_FAILURE):

@@ -28,7 +28,7 @@ def normalise_mac(mac: str) -> str:
 
 def device_id_md5(device_id: str) -> str:
     """Lowercase hex MD5 of the cloud deviceId (UTF-8), the key TDP broadcasts."""
-    return hashlib.md5(device_id.encode("utf-8")).hexdigest()
+    return hashlib.md5(device_id.encode("utf-8"), usedforsecurity=False).hexdigest()
 
 
 def match_devices(cloud: list[CloudDevice], lan: list[LanDevice]) -> dict[str, LanDevice]:

@@ -246,7 +246,7 @@ class Spake2pProver:
 # ---------------------------------------------------------------- credentials
 def md5_hex(text: str) -> str:
     """Lowercase hex MD5 of the UTF-8 text (the app's ``wc1.a.h``)."""
-    return hashlib.md5(text.encode("utf-8")).hexdigest()
+    return hashlib.md5(text.encode("utf-8")).hexdigest()  # nosec B324  # Tapo TPAP protocol credential digest
 
 
 def sha256_hex_upper(text: str) -> str:
@@ -275,8 +275,8 @@ def md5_crypt(key: str, prefix: str) -> str | None:
     end = rest.find("$")
     salt = rest[:min(8, end if end >= 0 else len(rest))].encode("utf-8")
     magic_salt = b"$1$" + salt
-    alt = hashlib.md5(k + salt + k).digest()
-    ctx = hashlib.md5(k + magic_salt)
+    alt = hashlib.md5(k + salt + k).digest()  # nosec B324  # Tapo TPAP Unix $1$ MD5-crypt wire compatibility
+    ctx = hashlib.md5(k + magic_salt)  # nosec B324  # Tapo TPAP Unix $1$ MD5-crypt wire compatibility
     n = len(k)
     while n > 16:
         ctx.update(alt)
@@ -288,7 +288,7 @@ def md5_crypt(key: str, prefix: str) -> str | None:
         n >>= 1
     final = ctx.digest()
     for i in range(1000):
-        h = hashlib.md5(k if i & 1 else final)
+        h = hashlib.md5(k if i & 1 else final)  # nosec B324  # Tapo TPAP Unix $1$ MD5-crypt wire compatibility
         if i % 3:
             h.update(salt)
         if i % 7:
@@ -376,7 +376,7 @@ def apply_extra_crypt(credential: str, extra_crypt: Any, *, mac: str = "") -> st
                 shadow = md5_crypt(credential, prefix)
                 return shadow if shadow is not None else credential
             if pid == 2:
-                return hashlib.sha1(credential.encode("utf-8")).hexdigest()
+                return hashlib.sha1(credential.encode("utf-8")).hexdigest()  # nosec B324  # Tapo TPAP passwd_id=2 requires SHA-1
             if pid == 5 and isinstance(prefix, str):
                 return sha256_crypt(credential, prefix)
             return credential  # id 3 needs a user name (cameras send none); others unknown

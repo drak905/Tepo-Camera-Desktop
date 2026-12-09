@@ -39,7 +39,7 @@ def wsse_header(username: str, password: str, *, created: str | None = None, non
     if nonce is None:
         nonce = secrets.token_bytes(16)
     digest = base64.b64encode(
-        hashlib.sha1(nonce + created.encode("utf-8") + password.encode("utf-8")).digest()).decode("ascii")
+        hashlib.sha1(nonce + created.encode("utf-8") + password.encode("utf-8")).digest()).decode("ascii")  # nosec B324  # ONVIF WS-UsernameToken spec mandates SHA-1 PasswordDigest
     return (f'<wsse:Security xmlns:wsse="{X.WSSE}" xmlns:wsu="{X.WSU}" xmlns:s="{X.SOAP12}" s:mustUnderstand="1">'
             f"<wsse:UsernameToken><wsse:Username>{escape(username)}</wsse:Username>"
             f'<wsse:Password Type="{_PASSWORD_DIGEST}">{digest}</wsse:Password>'

@@ -6,6 +6,10 @@ class TapoError(Exception):
     """Base class for every error raised by tapo_desktop.core."""
 
 
+class VaultIntegrityError(TapoError):
+    """Stored vault ciphertext does not match the requested camera/kind (possible tampering or swap)."""
+
+
 class TapoConnectionError(TapoError):
     """Network-level failure: refused, reset, timeout, TLS failure, malformed HTTP."""
 
@@ -13,11 +17,14 @@ class TapoConnectionError(TapoError):
 class CertificateMismatchError(TapoConnectionError):
     """The camera's TLS certificate fingerprint differs from the TOFU-pinned one."""
 
-    def __init__(self, host: str, expected: str, actual: str):
+    def __init__(self, host: str, expected: str, actual: str, *, port: int = 443):
         super().__init__(f"TLS certificate for {host} changed (pinned {expected[:16]}..., got {actual[:16]}...)")
         self.host = host
+        self.port = int(port)
         self.expected = expected
         self.actual = actual
+        self.expected_sha256 = expected
+        self.observed_sha256 = actual
 
 
 class TapoAuthError(TapoError):

@@ -5,6 +5,7 @@ import ipaddress
 import logging
 import select
 import socket
+import sys
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -87,6 +88,13 @@ def parse_probe_match(data: bytes) -> list[DiscoveredDevice]:
 
 def _local_ipv4_addresses() -> list[str]:
     """Non-loopback IPv4 addresses of this host (one multicast sender per interface)."""
+    if sys.platform == "darwin":
+        try:
+            from tapo_desktop.core.discovery.tdp import _darwin_ipv4_interfaces
+
+            return sorted({addr for addr, _mask in _darwin_ipv4_interfaces() if not addr.startswith("127.")})
+        except (OSError, AttributeError, ValueError):
+            return []
     try:
         infos = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET, socket.SOCK_DGRAM)
     except OSError:

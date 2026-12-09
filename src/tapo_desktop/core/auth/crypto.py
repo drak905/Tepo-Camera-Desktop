@@ -35,7 +35,7 @@ def dumps_compact(obj: object) -> str:
 
 def md5_upper(s: str) -> str:
     """MD5 over UTF-8 bytes of ``s`` as UPPERCASE hex (legacy login password hash)."""
-    return hashlib.md5(s.encode("utf-8")).hexdigest().upper()
+    return hashlib.md5(s.encode("utf-8")).hexdigest().upper()  # nosec B324  # Tapo legacy KLAP wire protocol requires MD5(password)
 
 
 def sha256_upper(s: str) -> str:

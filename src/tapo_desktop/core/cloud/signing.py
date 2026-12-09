@@ -25,7 +25,7 @@ TIMESTAMP = "9999999999"
 
 def content_md5(body: bytes) -> str:
     """Base64(MD5(body)); ``b""`` hashes as ``b"{}"`` like the app."""
-    return base64.b64encode(hashlib.md5(body or b"{}").digest()).decode("ascii")
+    return base64.b64encode(hashlib.md5(body or b"{}").digest()).decode("ascii")  # nosec B324  # TP-Link Cloud V2 Content-MD5 protocol header
 
 
 def sign_headers(body: bytes, path: str, *, nonce: str | None = None, access_key: str = ACCESS_KEY,

@@ -78,8 +78,8 @@ from tapo_desktop.services import camera_names
 from tapo_desktop.services.camera_service import NOT_ON_NETWORK
 from tapo_desktop.services.remote import REMOTE
 from tapo_desktop.ui import (
-    _theme, camera_dialog, imou_dialog, imou_status, kami_sign_in_dialog, kami_status, rename_dialog, sign_in_dialog,
-    vendor_status,
+    _theme, camera_dialog, cert_mismatch_dialog, imou_dialog, imou_status, kami_sign_in_dialog, kami_status,
+    rename_dialog, sign_in_dialog, vendor_status,
 )
 from tapo_desktop.ui.controls_panel import ControlsPanel
 from tapo_desktop.ui.grid import GRID_SIZES, CameraGrid, validate_grid_size
@@ -166,6 +166,7 @@ class MainWindow(QMainWindow):
         self._held_key: int | None = None
         self._quitting = False
         self._sign_in_dialog = None
+        self._cert_dialogs: set[tuple[str, int]] = set()
         self._sort = camera_names.sort_mode(self._store.get_setting(camera_names.SETTING_CAMERA_SORT, None))
         self.setWindowTitle("Tepo Desktop")
         self.setWindowIcon(_theme.app_icon())
@@ -194,6 +195,8 @@ class MainWindow(QMainWindow):
         controller.cameras_changed.connect(self._refresh_list)
         controller.command_failed.connect(self._on_command_failed)
         controller.stream_state.connect(self._on_stream_state)
+        if getattr(controller, "certificate_mismatch", None) is not None:
+            controller.certificate_mismatch.connect(self._on_certificate_mismatch)
         self._controls.snapshot_taken.connect(self._on_snapshot)
         if accounts is not None:
             accounts.signed_in.connect(lambda _account: self._sync_account())
@@ -677,6 +680,26 @@ class MainWindow(QMainWindow):
     def _on_stream_state(self, camera_id: str, state: str, reason: str) -> None:
         if state == "FAILED" and reason:
             self.statusBar().showMessage(f"{self._camera_name(camera_id)}: {reason}", _STATUS_MS)
+
+    def _on_certificate_mismatch(self, camera_id: str, host: str, port: int,
+                                 expected_sha256: str, observed_sha256: str) -> None:
+        key = (host, int(port))
+        if key in self._cert_dialogs:
+            return
+        self._cert_dialogs.add(key)
+        name = self._camera_name(camera_id)
+        dialog = cert_mismatch_dialog.CertificateMismatchDialog(
+            name, host, int(port), expected_sha256, observed_sha256, parent=self,
+        )
+        try:
+            if dialog.exec() == QDialog.DialogCode.Accepted and dialog.confirmed():
+                repin = getattr(self._ctrl, "repin_camera_certificate", None)
+                if callable(repin):
+                    repin(camera_id, host, int(port), observed_sha256)
+                self.statusBar().showMessage(f"Trusted new certificate for {name}", _STATUS_MS)
+        finally:
+            self._cert_dialogs.discard(key)
+            dialog.deleteLater()
 
     def _on_snapshot(self, path: str, error: str) -> None:
         if path:

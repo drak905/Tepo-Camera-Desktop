@@ -126,3 +126,28 @@ def require_loopback_http_stream(loopback_http_stream_ok) -> None:
     if not loopback_http_stream_ok:
         pytest.skip("a local HTTP filter (e.g. AdGuard) rewrites loopback HTTP streams; exclude python.exe "
                     "from its filtering to run real-TCP :8800 media tests")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _ci_disable_hwaccel():
+    """Disable GPU hwaccel auto-probing on headless CI VMs lacking hardware decoder drivers."""
+    if os.environ.get("TAPO_CI_DISABLE_HWACCEL") != "1":
+        yield
+        return
+    from tapo_desktop.core.media_engine.local_stream import LocalStreamSupervisor
+    from tapo_desktop.core.media_engine.supervisor import StreamSupervisor
+
+    orig_init = StreamSupervisor.__init__
+
+    def patched_init(self, *args, **kwargs):
+        if isinstance(self, LocalStreamSupervisor):
+            hw = kwargs.get("hwaccel", "auto")
+            if isinstance(hw, str) and hw.strip().lower() == "auto":
+                kwargs["hwaccel"] = "none"
+        return orig_init(self, *args, **kwargs)
+
+    StreamSupervisor.__init__ = patched_init
+    try:
+        yield
+    finally:
+        StreamSupervisor.__init__ = orig_init
