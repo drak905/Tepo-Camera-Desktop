@@ -134,14 +134,16 @@ def _ci_disable_hwaccel():
     if os.environ.get("TAPO_CI_DISABLE_HWACCEL") != "1":
         yield
         return
+    from tapo_desktop.core.media_engine.local_stream import LocalStreamSupervisor
     from tapo_desktop.core.media_engine.supervisor import StreamSupervisor
 
     orig_init = StreamSupervisor.__init__
 
     def patched_init(self, *args, **kwargs):
-        hw = kwargs.get("hwaccel", "auto")
-        if isinstance(hw, str) and hw.strip().lower() == "auto":
-            kwargs["hwaccel"] = "none"
+        if isinstance(self, LocalStreamSupervisor):
+            hw = kwargs.get("hwaccel", "auto")
+            if isinstance(hw, str) and hw.strip().lower() == "auto":
+                kwargs["hwaccel"] = "none"
         return orig_init(self, *args, **kwargs)
 
     StreamSupervisor.__init__ = patched_init
