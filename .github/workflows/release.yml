@@ -31,6 +31,9 @@ jobs:
       WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
       WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
     steps:
+      - name: Disable Git autocrlf on Windows
+        run: git config --global core.autocrlf false
+
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -161,7 +164,7 @@ jobs:
 
   build-macos:
     name: Build macOS (Apple Silicon)
-    runs-on: macos-14
+    runs-on: macos-15
     environment: release
     permissions:
       contents: read
