@@ -208,8 +208,19 @@ jobs:
       - name: Prepare static FFmpeg (arm64)
         run: |
           set -euo pipefail
-          brew install ffmpeg || true
-          echo "TAPO_FFMPEG=$(command -v ffmpeg)" >> "$GITHUB_ENV"
+          FFMPEG_DIR="${RUNNER_TEMP}/ffbin"
+          mkdir -p "$FFMPEG_DIR"
+          curl -fsSL -o "${FFMPEG_DIR}/ffmpeg.zip" "https://ffmpeg.martin-riedl.de/download/macos/arm64/1795207104_9.1/ffmpeg.zip"
+          echo "1f66e9a690a7f1c9e60b012379f8869c11818d1797f45b21dbb2f2564ba61ae1  ${FFMPEG_DIR}/ffmpeg.zip" | shasum -a 256 -c -
+          unzip -o -q "${FFMPEG_DIR}/ffmpeg.zip" -d "$FFMPEG_DIR"
+          FFMPEG_BIN="$(find "$FFMPEG_DIR" -type f -name ffmpeg | head -n 1)"
+          test -n "$FFMPEG_BIN"
+          chmod +x "$FFMPEG_BIN"
+          if otool -L "$FFMPEG_BIN" | grep -E "(/opt/homebrew|/usr/local)"; then
+            echo "ERROR: FFmpeg links to non-system dynamic libraries"
+            exit 1
+          fi
+          echo "TAPO_FFMPEG=${FFMPEG_BIN}" >> "$GITHUB_ENV"
 
       - name: Build macOS .app and .dmg
         run: |
